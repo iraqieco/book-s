@@ -8,14 +8,15 @@
     body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f5; color: #1f2923; margin: 0; padding: 20px; }
     header { max-width: 1000px; margin: 0 auto 20px; background: #14452f; color: #fff; padding: 20px; border-radius: 10px; }
     h1 { margin: 0 0 8px; font-size: 24px; }
-    .controls { max-width: 1000px; margin: 0 auto 20px; display: flex; flex-wrap: wrap; gap: 10px; }
-    .tabs button { padding: 8px 16px; border: 1px solid #14452f; background: #fff; color: #14452f; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    .controls { max-width: 1000px; margin: 0 auto 20px; display: flex; flex-direction: column; gap: 12px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tabs button { padding: 8px 14px; border: 1px solid #14452f; background: #fff; color: #14452f; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; }
     .tabs button.active { background: #14452f; color: #fff; }
-    input[type="search"] { flex: 1; min-width: 220px; padding: 8px 12px; border: 1px solid #ccc; border-radius: 6px; }
+    input[type="search"] { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
     .grid { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
     .card { background: #fff; border-radius: 8px; padding: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); display: flex; flex-direction: column; justify-content: space-between; }
     .card img { width: 100%; height: 220px; object-fit: cover; border-radius: 6px; background: #e8ecea; margin-bottom: 10px; }
-    .badges { display: flex; gap: 6px; margin-bottom: 8px; font-size: 12px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; font-size: 12px; }
     .badge { background: #e6f2ec; color: #14452f; padding: 3px 8px; border-radius: 4px; font-weight: bold; }
     .badge.trans { background: #fff3cd; color: #7a5a00; }
     .title { font-weight: bold; font-size: 16px; margin-bottom: 6px; }
@@ -26,17 +27,11 @@
 <body>
   <header>
     <h1>المكتبة المختارة</h1>
-    <div>فهرس للكتب العربية والمترجمة في الدين والعلم والتاريخ والجغرافيا</div>
+    <div>فهرس للكتب العربية والمترجمة في مختلف العلوم والمعارف</div>
   </header>
 
   <div class="controls">
-    <div class="tabs" id="tabs">
-      <button class="active" data-cat="الكل">الكل</button>
-      <button data-cat="الدينية">الدينية</button>
-      <button data-cat="العلمية">العلمية</button>
-      <button data-cat="التاريخ">التاريخ</button>
-      <button data-cat="الجغرافيا">الجغرافيا</button>
-    </div>
+    <div class="tabs" id="tabs"></div>
     <input type="search" id="search" placeholder="ابحث بالعنوان أو المؤلف...">
   </div>
 
@@ -44,12 +39,26 @@
 
   <script>
     let allBooks = [];
+    let categories = [];
     let currentCat = "الكل";
 
     async function init() {
-      const res = await fetch("books.json?t=" + Date.now());
-      allBooks = await res.json();
+      const ts = Date.now();
+      const [booksRes, catsRes] = await Promise.all([
+        fetch("books.json?t=" + ts),
+        fetch("categories.json?t=" + ts)
+      ]);
+      allBooks = await booksRes.json();
+      categories = catsRes.ok ? await catsRes.json() : ["الدينية", "العلمية", "التاريخ", "الجغرافيا"];
+      renderTabs();
       render();
+    }
+
+    function renderTabs() {
+      const allTabs = ["الكل", ...categories];
+      document.getElementById("tabs").innerHTML = allTabs.map(cat => `
+        <button class="${cat === currentCat ? 'active' : ''}" data-cat="${cat}">${cat}</button>
+      `).join("");
     }
 
     function render() {
@@ -84,9 +93,8 @@
 
     document.getElementById("tabs").addEventListener("click", e => {
       if (e.target.tagName !== "BUTTON") return;
-      document.querySelectorAll(".tabs button").forEach(btn => btn.classList.remove("active"));
-      e.target.classList.add("active");
       currentCat = e.target.dataset.cat;
+      renderTabs();
       render();
     });
 
