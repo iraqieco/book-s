@@ -8,62 +8,69 @@
     body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f5; color: #1f2923; margin: 0; padding: 16px; }
     .container { max-width: 900px; margin: 0 auto; }
     .box { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    h1, h2 { margin-top: 0; color: #14452f; }
+    h1, h2 { margin-top: 0; color: #14452f; font-size: 18px; }
+    h1 { font-size: 22px; }
     .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
-    input, select { padding: 9px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; flex: 1; min-width: 180px; }
+    input, select { padding: 9px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; flex: 1; min-width: 170px; }
     button { background: #14452f; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
-    button.danger { background: #a61c1c; }
-    .item { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
+    button.danger { background: #a61c1c; padding: 6px 12px; font-size: 13px; }
+    .item { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
     .item img { width: 55px; height: 75px; object-fit: cover; border-radius: 4px; background: #e8ecea; }
-    .item-info { flex: 1; }
+    .item-info { flex: 1; min-width: 200px; }
     .status { font-size: 13px; color: #14452f; font-weight: bold; margin-top: 8px; }
     label.chk { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+    .cat-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .cat-tag { background: #e6f2ec; color: #14452f; padding: 6px 10px; border-radius: 6px; display: flex; align-items: center; gap: 8px; font-weight: bold; font-size: 13px; }
+    .cat-tag span { cursor: pointer; color: #a61c1c; font-size: 16px; }
   </style>
 </head>
 <body>
 <div class="container">
   <h1>لوحة تحكم المكتبة</h1>
 
+  <!-- 1. إعدادات المستودع -->
   <div class="box">
     <h2>1. إعدادات المستودع (تُحفظ في متصفحك فقط)</h2>
     <div class="row">
       <input type="text" id="ghOwner" placeholder="اسم المستخدم في GitHub">
-      <input type="text" id="ghRepo" placeholder="اسم المستودع (مثلاً: arabic-library)">
-      <input type="password" id="ghToken" placeholder="GitHub Token">
+      <input type="text" id="ghRepo" placeholder="اسم المستودع (book-s)">
+      <input type="text" id="ghToken" placeholder="GitHub Token">
       <button onclick="saveConfig()">حفظ الإعدادات</button>
     </div>
     <div id="statusMsg" class="status"></div>
   </div>
 
+  <!-- 2. إدارة الأقسام -->
   <div class="box">
-    <h2>2. البحث في كتب قوقل (Google Books)</h2>
+    <h2>2. إدارة أقسام المكتبة</h2>
+    <div class="row">
+      <input type="text" id="newCatName" placeholder="اسم القسم الجديد (مثلاً: الفلسفة والمنطق)">
+      <button onclick="addCategory()">إضافة قسم</button>
+    </div>
+    <div id="catList" class="cat-tags"></div>
+  </div>
+
+  <!-- 3. البحث في Google Books -->
+  <div class="box">
+    <h2>3. البحث في كتب قوقل (Google Books)</h2>
     <div class="row">
       <input type="search" id="gQuery" placeholder="اكتب اسم الكتاب أو المؤلف...">
-      <select id="gDefaultCat">
-        <option value="الدينية">الدينية</option>
-        <option value="العلمية">العلمية</option>
-        <option value="التاريخ">التاريخ</option>
-        <option value="الجغرافيا">الجغرافيا</option>
-      </select>
+      <select id="gDefaultCat"></select>
       <button onclick="searchGoogleBooks()">بحث</button>
     </div>
     <div id="gResults"></div>
   </div>
 
+  <!-- 4. إضافة كتاب يدويًا -->
   <div class="box">
-    <h2>3. إضافة كتاب يدويًا</h2>
+    <h2>4. إضافة كتاب يدويًا</h2>
     <div class="row">
       <input type="text" id="mTitle" placeholder="عنوان الكتاب *">
       <input type="text" id="mAuthor" placeholder="اسم المؤلف *">
     </div>
     <div class="row">
       <input type="text" id="mYear" placeholder="سنة النشر">
-      <select id="mCategory">
-        <option value="الدينية">الدينية</option>
-        <option value="العلمية">العلمية</option>
-        <option value="التاريخ">التاريخ</option>
-        <option value="الجغرافيا">الجغرافيا</option>
-      </select>
+      <select id="mCategory"></select>
       <label class="chk"><input type="checkbox" id="mTrans"> كتاب مترجم</label>
     </div>
     <div class="row">
@@ -73,15 +80,18 @@
     <button onclick="addManualBook()">إضافة الكتاب للمكتبة</button>
   </div>
 
+  <!-- 5. الكتب المنشورة -->
   <div class="box">
-    <h2>4. الكتب المنشورة حاليًا (<span id="count">0</span>)</h2>
+    <h2>5. الكتب المنشورة حاليًا (<span id="count">0</span>)</h2>
     <div id="currentBooks"></div>
   </div>
 </div>
 
 <script>
   let books = [];
-  let fileSha = "";
+  let categories = [];
+  let booksSha = "";
+  let catsSha = "";
 
   function setStatus(msg) {
     document.getElementById("statusMsg").textContent = msg;
@@ -97,14 +107,13 @@
     localStorage.setItem("ghOwner", document.getElementById("ghOwner").value.trim());
     localStorage.setItem("ghRepo", document.getElementById("ghRepo").value.trim());
     localStorage.setItem("ghToken", document.getElementById("ghToken").value.trim());
-    setStatus("تم حفظ الإعدادات. جارٍ تحميل الكتب...");
-    fetchBooksFromGitHub();
+    setStatus("تم حفظ الإعدادات. جارٍ تحميل البيانات...");
+    fetchAllFromGitHub();
   }
 
   function getHeaders() {
-    const token = localStorage.getItem("ghToken");
     return {
-      "Authorization": `Bearer ${token}`,
+      "Authorization": `Bearer ${localStorage.getItem("ghToken")}`,
       "Accept": "application/vnd.github+json",
       "Content-Type": "application/json"
     };
@@ -123,47 +132,105 @@
     return new TextDecoder().decode(bytes);
   }
 
-  async function fetchBooksFromGitHub() {
+  async function fetchFile(path) {
+    const owner = localStorage.getItem("ghOwner");
+    const repo = localStorage.getItem("ghRepo");
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}?t=${Date.now()}`, {
+      headers: getHeaders()
+    });
+    if (!res.ok) throw new Error(path);
+    const data = await res.json();
+    return { sha: data.sha, content: JSON.parse(base64ToUtf8(data.content)) };
+  }
+
+  async function fetchAllFromGitHub() {
     const owner = localStorage.getItem("ghOwner");
     const repo = localStorage.getItem("ghRepo");
     const token = localStorage.getItem("ghToken");
     if (!owner || !repo || !token) return;
 
     try {
-      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/books.json`, {
-        headers: getHeaders()
-      });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
-      fileSha = data.sha;
-      books = JSON.parse(base64ToUtf8(data.content));
+      const [bData, cData] = await Promise.all([
+        fetchFile("books.json"),
+        fetchFile("categories.json")
+      ]);
+      books = bData.content;
+      booksSha = bData.sha;
+      categories = cData.content;
+      catsSha = cData.sha;
+
+      renderCategoriesUI();
       renderCurrentBooks();
       setStatus("متصل بالمستودع بنجاح.");
     } catch (e) {
-      setStatus("تعذر قراءة books.json — تأكد من البيانات والصلاحيات.");
+      setStatus("تعذر قراءة الملفات — تأكد من وجود books.json و categories.json وصلاحية التوكن.");
     }
   }
 
-  async function commitBooksToGitHub(message) {
+  async function commitFile(path, contentObj, sha, message) {
     const owner = localStorage.getItem("ghOwner");
     const repo = localStorage.getItem("ghRepo");
-    const jsonStr = JSON.stringify(books, null, 2);
-    const encoded = bytesToBase64(new TextEncoder().encode(jsonStr));
+    const encoded = bytesToBase64(new TextEncoder().encode(JSON.stringify(contentObj, null, 2)));
 
     setStatus("جارٍ الحفظ في GitHub...");
-    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/books.json`, {
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/${path}`, {
       method: "PUT",
       headers: getHeaders(),
-      body: JSON.stringify({ message, content: encoded, sha: fileSha })
+      body: JSON.stringify({ message, content: encoded, sha })
     });
 
-    if (res.ok) {
-      const data = await res.json();
-      fileSha = data.content.sha;
-      renderCurrentBooks();
-      setStatus("تم الحفظ في المستودع بنجاح.");
-    } else {
+    if (!res.ok) {
       setStatus("فشل الحفظ — تحقق من صلاحية التوكن.");
+      return null;
+    }
+    const data = await res.json();
+    setStatus("تم الحفظ في المستودع بنجاح.");
+    return data.content.sha;
+  }
+
+  function renderCategoriesUI() {
+    const optionsHtml = categories.map(c => `<option value="${c}">${c}</option>`).join("");
+    document.getElementById("gDefaultCat").innerHTML = optionsHtml;
+    document.getElementById("mCategory").innerHTML = optionsHtml;
+
+    document.getElementById("catList").innerHTML = categories.map((c, idx) => `
+      <div class="cat-tag">
+        ${c}
+        <span title="حذف القسم" onclick="removeCategory(${idx})">&times;</span>
+      </div>
+    `).join("");
+  }
+
+  async function addCategory() {
+    const name = document.getElementById("newCatName").value.trim();
+    if (!name) return;
+    if (categories.includes(name)) {
+      alert("هذا القسم موجود مسبقًا.");
+      return;
+    }
+    categories.push(name);
+    const newSha = await commitFile("categories.json", categories, catsSha, `إضافة قسم: ${name}`);
+    if (newSha) {
+      catsSha = newSha;
+      document.getElementById("newCatName").value = "";
+      renderCategoriesUI();
+      renderCurrentBooks();
+    }
+  }
+
+  async function removeCategory(idx) {
+    const catName = categories[idx];
+    if (categories.length <= 1) {
+      alert("يجب الإبقاء على قسم واحد على الأقل.");
+      return;
+    }
+    if (!confirm(`هل تريد حذف قسم "${catName}"؟`)) return;
+    categories.splice(idx, 1);
+    const newSha = await commitFile("categories.json", categories, catsSha, `حذف قسم: ${catName}`);
+    if (newSha) {
+      catsSha = newSha;
+      renderCategoriesUI();
+      renderCurrentBooks();
     }
   }
 
@@ -227,7 +294,11 @@
       return;
     }
     books.unshift(book);
-    await commitBooksToGitHub(`إضافة كتاب: ${book.title}`);
+    const newSha = await commitFile("books.json", books, booksSha, `إضافة كتاب: ${book.title}`);
+    if (newSha) {
+      booksSha = newSha;
+      renderCurrentBooks();
+    }
   }
 
   async function addManualBook() {
@@ -252,39 +323,65 @@
     };
 
     books.unshift(book);
-    await commitBooksToGitHub(`إضافة يدوية: ${book.title}`);
+    const newSha = await commitFile("books.json", books, booksSha, `إضافة يدوية: ${book.title}`);
+    if (newSha) {
+      booksSha = newSha;
+      renderCurrentBooks();
+      document.getElementById("mTitle").value = "";
+      document.getElementById("mAuthor").value = "";
+      document.getElementById("mYear").value = "";
+      document.getElementById("mSource").value = "";
+      document.getElementById("mCover").value = "";
+      document.getElementById("mTrans").checked = false;
+    }
+  }
 
-    document.getElementById("mTitle").value = "";
-    document.getElementById("mAuthor").value = "";
-    document.getElementById("mYear").value = "";
-    document.getElementById("mSource").value = "";
-    document.getElementById("mCover").value = "";
-    document.getElementById("mTrans").checked = false;
+  async function changeBookCategory(id, newCat) {
+    const book = books.find(b => b.id === id);
+    if (!book || book.category === newCat) return;
+    book.category = newCat;
+    const newSha = await commitFile("books.json", books, booksSha, `نقل كتاب إلى قسم: ${newCat}`);
+    if (newSha) {
+      booksSha = newSha;
+      renderCurrentBooks();
+    }
   }
 
   async function removeBook(id) {
     if (!confirm("هل تريد حذف هذا الكتاب من المكتبة؟")) return;
     books = books.filter(b => b.id !== id);
-    await commitBooksToGitHub("حذف كتاب من المكتبة");
+    const newSha = await commitFile("books.json", books, booksSha, "حذف كتاب من المكتبة");
+    if (newSha) {
+      booksSha = newSha;
+      renderCurrentBooks();
+    }
   }
 
   function renderCurrentBooks() {
     document.getElementById("count").textContent = books.length;
     const el = document.getElementById("currentBooks");
-    el.innerHTML = books.map(b => `
-      <div class="item">
-        <img src="${b.cover_url || ''}" alt="">
-        <div class="item-info">
-          <strong>${b.title}</strong> (${b.category}) ${b.is_translated ? "• [مترجم]" : ""}<br>
-          <small>${b.author} ${b.year ? "• " + b.year : ""}</small>
+    el.innerHTML = books.map(b => {
+      const catOptions = categories.map(c =>
+        `<option value="${c}" ${c === b.category ? 'selected' : ''}>${c}</option>`
+      ).join("");
+      return `
+        <div class="item">
+          <img src="${b.cover_url || ''}" alt="">
+          <div class="item-info">
+            <strong>${b.title}</strong> ${b.is_translated ? "• [مترجم]" : ""}<br>
+            <small>${b.author} ${b.year ? "• " + b.year : ""}</small>
+          </div>
+          <select style="max-width:160px;" onchange="changeBookCategory('${b.id}', this.value)">
+            ${catOptions}
+          </select>
+          <button class="danger" onclick="removeBook('${b.id}')">حذف</button>
         </div>
-        <button class="danger" onclick="removeBook('${b.id}')">حذف</button>
-      </div>
-    `).join("");
+      `;
+    }).join("");
   }
 
   loadConfig();
-  fetchBooksFromGitHub();
+  fetchAllFromGitHub();
 </script>
 </body>
 </html>
