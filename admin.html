@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة تحكم المكتبة</title>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; background: #f4f6f5; color: #1f2923; margin: 0; padding: 16px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .box { background: #fff; padding: 16px; border-radius: 10px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    h1, h2 { margin-top: 0; color: #14452f; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+    input, select { padding: 9px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; flex: 1; min-width: 180px; }
+    button { background: #14452f; color: #fff; border: none; padding: 10px 16px; border-radius: 6px; cursor: pointer; font-weight: bold; }
+    button.danger { background: #a61c1c; }
+    .item { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #eee; padding: 10px 0; }
+    .item img { width: 55px; height: 75px; object-fit: cover; border-radius: 4px; background: #e8ecea; }
+    .item-info { flex: 1; }
+    .status { font-size: 13px; color: #14452f; font-weight: bold; margin-top: 8px; }
+    label.chk { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>لوحة تحكم المكتبة</h1>
+
+  <div class="box">
+    <h2>1. إعدادات المستودع (تُحفظ في متصفحك فقط)</h2>
+    <div class="row">
+      <input type="text" id="ghOwner" placeholder="اسم المستخدم في GitHub">
+      <input type="text" id="ghRepo" placeholder="اسم المستودع (مثلاً: arabic-library)">
+      <input type="password" id="ghToken" placeholder="GitHub Token">
+      <button onclick="saveConfig()">حفظ الإعدادات</button>
+    </div>
+    <div id="statusMsg" class="status"></div>
+  </div>
+
+  <div class="box">
+    <h2>2. البحث في كتب قوقل (Google Books)</h2>
+    <div class="row">
+      <input type="search" id="gQuery" placeholder="اكتب اسم الكتاب أو المؤلف...">
+      <select id="gDefaultCat">
+        <option value="الدينية">الدينية</option>
+        <option value="العلمية">العلمية</option>
+        <option value="التاريخ">التاريخ</option>
+        <option value="الجغرافيا">الجغرافيا</option>
+      </select>
+      <button onclick="searchGoogleBooks()">بحث</button>
+    </div>
+    <div id="gResults"></div>
+  </div>
+
+  <div class="box">
+    <h2>3. إضافة كتاب يدويًا</h2>
+    <div class="row">
+      <input type="text" id="mTitle" placeholder="عنوان الكتاب *">
+      <input type="text" id="mAuthor" placeholder="اسم المؤلف *">
+    </div>
+    <div class="row">
+      <input type="text" id="mYear" placeholder="سنة النشر">
+      <select id="mCategory">
+        <option value="الدينية">الدينية</option>
+        <option value="العلمية">العلمية</option>
+        <option value="التاريخ">التاريخ</option>
+        <option value="الجغرافيا">الجغرافيا</option>
+      </select>
+      <label class="chk"><input type="checkbox" id="mTrans"> كتاب مترجم</label>
+    </div>
+    <div class="row">
+      <input type="url" id="mSource" placeholder="رابط الكتاب أو التحميل *">
+      <input type="url" id="mCover" placeholder="رابط صورة الغلاف (اختياري)">
+    </div>
+    <button onclick="addManualBook()">إضافة الكتاب للمكتبة</button>
+  </div>
+
+  <div class="box">
+    <h2>4. الكتب المنشورة حاليًا (<span id="count">0</span>)</h2>
+    <div id="currentBooks"></div>
+  </div>
+</div>
+
+<script>
+  let books = [];
+  let fileSha = "";
+
+  function setStatus(msg) {
+    document.getElementById("statusMsg").textContent = msg;
+  }
+
+  function loadConfig() {
+    document.getElementById("ghOwner").value = localStorage.getItem("ghOwner") || "";
+    document.getElementById("ghRepo").value = localStorage.getItem("ghRepo") || "";
+    document.getElementById("ghToken").value = localStorage.getItem("ghToken") || "";
+  }
+
+  function saveConfig() {
+    localStorage.setItem("ghOwner", document.getElementById("ghOwner").value.trim());
+    localStorage.setItem("ghRepo", document.getElementById("ghRepo").value.trim());
+    localStorage.setItem("ghToken", document.getElementById("ghToken").value.trim());
+    setStatus("تم حفظ الإعدادات. جارٍ تحميل الكتب...");
+    fetchBooksFromGitHub();
+  }
+
+  function getHeaders() {
+    const token = localStorage.getItem("ghToken");
+    return {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github+json",
+      "Content-Type": "application/json"
+    };
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToUtf8(b64) {
+    const bin = atob(b64.replace(/\n/g, ""));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function fetchBooksFromGitHub() {
+    const owner = localStorage.getItem("ghOwner");
+    const repo = localStorage.getItem("ghRepo");
+    const token = localStorage.getItem("ghToken");
+    if (!owner || !repo || !token) return;
+
+    try {
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/books.json`, {
+        headers: getHeaders()
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      fileSha = data.sha;
+      books = JSON.parse(base64ToUtf8(data.content));
+      renderCurrentBooks();
+      setStatus("متصل بالمستودع بنجاح.");
+    } catch (e) {
+      setStatus("تعذر قراءة books.json — تأكد من البيانات والصلاحيات.");
+    }
+  }
+
+  async function commitBooksToGitHub(message) {
+    const owner = localStorage.getItem("ghOwner");
+    const repo = localStorage.getItem("ghRepo");
+    const jsonStr = JSON.stringify(books, null, 2);
+    const encoded = bytesToBase64(new TextEncoder().encode(jsonStr));
+
+    setStatus("جارٍ الحفظ في GitHub...");
+    const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/contents/books.json`, {
+      method: "PUT",
+      headers: getHeaders(),
+      body: JSON.stringify({ message, content: encoded, sha: fileSha })
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      fileSha = data.content.sha;
+      renderCurrentBooks();
+      setStatus("تم الحفظ في المستودع بنجاح.");
+    } else {
+      setStatus("فشل الحفظ — تحقق من صلاحية التوكن.");
+    }
+  }
+
+  async function searchGoogleBooks() {
+    const q = document.getElementById("gQuery").value.trim();
+    if (!q) return;
+    const container = document.getElementById("gResults");
+    container.innerHTML = "<p>جارٍ البحث في كتب قوقل...</p>";
+
+    const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&langRestrict=ar&maxResults=10`;
+    const res = await fetch(url);
+    const data = await res.json();
+    const items = data.items || [];
+
+    if (!items.length) {
+      container.innerHTML = "<p>لم يتم العثور على نتائج عربية مطابقة.</p>";
+      return;
+    }
+
+    container.innerHTML = items.map((item, idx) => {
+      const info = item.volumeInfo || {};
+      const title = info.title || "بدون عنوان";
+      const author = (info.authors || ["غير معروف"]).join("، ");
+      const year = (info.publishedDate || "").slice(0, 4);
+      const cover = info.imageLinks ? info.imageLinks.thumbnail.replace("http://", "https://") : "";
+
+      return `
+        <div class="item">
+          <img src="${cover}" alt="">
+          <div class="item-info">
+            <strong>${title}</strong><br>
+            <small>${author} ${year ? "• " + year : ""}</small><br>
+            <label class="chk" style="margin-top:4px;">
+              <input type="checkbox" id="gTrans_${idx}"> مترجم
+            </label>
+          </div>
+          <button onclick="addGoogleBook(${idx})">إضافة</button>
+        </div>
+      `;
+    }).join("");
+
+    window._lastGoogleItems = items;
+  }
+
+  async function addGoogleBook(idx) {
+    const item = window._lastGoogleItems[idx];
+    const info = item.volumeInfo || {};
+    const book = {
+      id: "gb_" + item.id,
+      title: info.title || "بدون عنوان",
+      author: (info.authors || ["غير معروف"]).join("، "),
+      year: (info.publishedDate || "").slice(0, 4),
+      category: document.getElementById("gDefaultCat").value,
+      is_translated: document.getElementById(`gTrans_${idx}`).checked,
+      source_url: info.infoLink || info.previewLink || "",
+      cover_url: info.imageLinks ? info.imageLinks.thumbnail.replace("http://", "https://") : ""
+    };
+
+    if (books.some(b => b.id === book.id)) {
+      alert("هذا الكتاب موجود مسبقًا في المكتبة.");
+      return;
+    }
+    books.unshift(book);
+    await commitBooksToGitHub(`إضافة كتاب: ${book.title}`);
+  }
+
+  async function addManualBook() {
+    const title = document.getElementById("mTitle").value.trim();
+    const author = document.getElementById("mAuthor").value.trim();
+    const source_url = document.getElementById("mSource").value.trim();
+
+    if (!title || !author || !source_url) {
+      alert("يرجى ملء العنوان والمؤلف ورابط الكتاب.");
+      return;
+    }
+
+    const book = {
+      id: "manual_" + Date.now(),
+      title,
+      author,
+      year: document.getElementById("mYear").value.trim(),
+      category: document.getElementById("mCategory").value,
+      is_translated: document.getElementById("mTrans").checked,
+      source_url,
+      cover_url: document.getElementById("mCover").value.trim()
+    };
+
+    books.unshift(book);
+    await commitBooksToGitHub(`إضافة يدوية: ${book.title}`);
+
+    document.getElementById("mTitle").value = "";
+    document.getElementById("mAuthor").value = "";
+    document.getElementById("mYear").value = "";
+    document.getElementById("mSource").value = "";
+    document.getElementById("mCover").value = "";
+    document.getElementById("mTrans").checked = false;
+  }
+
+  async function removeBook(id) {
+    if (!confirm("هل تريد حذف هذا الكتاب من المكتبة؟")) return;
+    books = books.filter(b => b.id !== id);
+    await commitBooksToGitHub("حذف كتاب من المكتبة");
+  }
+
+  function renderCurrentBooks() {
+    document.getElementById("count").textContent = books.length;
+    const el = document.getElementById("currentBooks");
+    el.innerHTML = books.map(b => `
+      <div class="item">
+        <img src="${b.cover_url || ''}" alt="">
+        <div class="item-info">
+          <strong>${b.title}</strong> (${b.category}) ${b.is_translated ? "• [مترجم]" : ""}<br>
+          <small>${b.author} ${b.year ? "• " + b.year : ""}</small>
+        </div>
+        <button class="danger" onclick="removeBook('${b.id}')">حذف</button>
+      </div>
+    `).join("");
+  }
+
+  loadConfig();
+  fetchBooksFromGitHub();
+</script>
+</body>
+</html>
